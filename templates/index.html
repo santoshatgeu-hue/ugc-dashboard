@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<head>
+    <title>UGC Admission Dashboard</title>
+
+    <style>
+        body {
+            font-family: Arial;
+            background: #f4f6f9;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+
+        h2, h3 {
+            text-align: center;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 10px;
+            margin: 6px 0;
+            border-radius: 5px;
+            border: 1px solid #ccc;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            margin-top: 10px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #0056b3;
+        }
+
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 5px;
+        }
+
+        .success {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        #progressBar {
+            height: 25px;
+            background: green;
+            width: 0%;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>🎓 UGC Admission Dashboard</h2>
+
+<!-- 🔍 DEB FETCH -->
+<input id="DEBuniqueID" name="DEBuniqueID" placeholder="Enter DEB ID" required>
+<button type="button" onclick="fetchStudent()">Fetch Details</button>
+
+<!-- Auto-filled -->
+<input id="studentName" placeholder="Student Name" readonly>
+<input id="gender" placeholder="Gender" readonly>
+<input id="dob" placeholder="Date of Birth" readonly>
+
+<hr>
+
+<!-- 🚀 SUBMISSION FORM -->
+<form method="POST">
+
+<input name="DEBuniqueID" id="debHidden" hidden>
+
+<input name="UniversityName" value="U-0555" readonly>
+
+<label>Programme</label>
+<select id="programme" onchange="setProgramme()" required>
+    <option value="">Select Programme</option>
+    <option value="OLEN55501">BBA</option>
+    <option value="OLEN55502">BCA</option>
+    <option value="OLEN55503">BCom (Hons)</option>
+    <option value="OLEN55504">MCA</option>
+    <option value="OLEN55505">MBA</option>
+</select>
+
+<input name="CourseName" id="CourseName" hidden>
+<input name="ModeEducation" id="ModeEducation" hidden>
+
+<input id="displayCourse" placeholder="Programme Code" readonly>
+<input id="displayMode" placeholder="Mode of Education" readonly>
+
+<input type="date" name="AdmissionDate" required>
+<input name="AdmissionDetails" value="NA">
+<input name="EnrollmentNumber" placeholder="Enrollment Number">
+
+<select name="Category">
+    <option>GENERAL</option>
+    <option>SC</option>
+    <option>ST</option>
+    <option>OBC</option>
+</select>
+
+<select name="GovernmentIdentifier">
+    <option>AADHAR Card</option>
+    <option>Passport</option>
+    <option>PAN</option>
+</select>
+
+<input name="GovernmentIdentifierNumber" placeholder="ID Number">
+
+<select name="Locality">
+    <option>Rural</option>
+    <option>Urban</option>
+</select>
+
+<input name="Nationality" value="Indian">
+<input name="CountryResidence" value="India">
+
+<button type="submit">Submit Admission</button>
+
+</form>
+
+<!-- RESULT -->
+{% if result %}
+<div class="result {% if result.Status == 'Process Success' %}success{% else %}error{% endif %}">
+    <strong>Status:</strong> {{ result.Status }} <br>
+    <strong>Message:</strong> {{ result.Message }}
+</div>
+{% endif %}
+
+<hr>
+
+<!-- 📂 BULK UPLOAD -->
+<h3>📂 Bulk Upload</h3>
+
+<input type="file" id="csvFile">
+<button onclick="uploadCSV()">Start Upload</button>
+
+<div style="background:#ddd; width:100%; margin-top:10px;">
+    <div id="progressBar"></div>
+</div>
+
+<p id="progressText">0%</p>
+
+<div id="results"></div>
+
+</div>
+
+<!-- ⚙️ JAVASCRIPT -->
+<script>
+
+function setProgramme() {
+    const map = {
+        "OLEN55501": "Online(OL)",
+        "OLEN55502": "Online(OL)",
+        "OLEN55503": "Online(OL)",
+        "OLEN55504": "Online(OL)",
+        "OLEN55505": "Online(OL)"
+    };
+
+    let val = document.getElementById("programme").value;
+
+    document.getElementById("CourseName").value = val;
+    document.getElementById("ModeEducation").value = map[val];
+    document.getElementById("displayCourse").value = val;
+    document.getElementById("displayMode").value = map[val];
+}
+
+
+async function fetchStudent() {
+    let deb = document.getElementById("DEBuniqueID").value;
+
+    if (!deb) return alert("Enter DEB ID");
+
+    document.getElementById("studentName").value = "Fetching...";
+
+    let res = await fetch("/fetch_student", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({deb_id: deb})
+    });
+
+    let data = await res.json();
+
+    if (data.status === "success" || data.Status === "Process Success") {
+        let s = data.data || data.Resource?.[0] || {};
+
+        document.getElementById("studentName").value = s.studentName || "N/A";
+        document.getElementById("gender").value = s.gender || "N/A";
+        document.getElementById("dob").value = s.dob || "N/A";
+
+        document.getElementById("debHidden").value = deb;
+
+    } else {
+        alert("Invalid DEB ID");
+    }
+}
+
+
+async function uploadCSV() {
+    let file = document.getElementById("csvFile").files[0];
+    if (!file) return alert("Select file");
+
+    let formData = new FormData();
+    formData.append("file", file);
+
+    let res = await fetch("/bulk_upload", {
+        method: "POST",
+        body: formData
+    });
+
+    let data = await res.json();
+
+    let total = data.length;
+    let html = "";
+
+    data.forEach((r, i) => {
+        let percent = Math.round(((i+1)/total)*100);
+
+        document.getElementById("progressBar").style.width = percent + "%";
+        document.getElementById("progressText").innerText = percent + "%";
+
+        html += `<p>Row ${r.row}: ${r.status} - ${r.message}</p>`;
+    });
+
+    document.getElementById("results").innerHTML = html;
+}
+
+</script>
+
+</body>
+</html>
